@@ -1,0 +1,1100 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14202e">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<title>Balise APRS mobile</title>
+<style>
+  :root {
+    --bg: #eef1f5; --card: #fff; --field: #fbfcfe; --button: #f7f9fc;
+    --ink: #14202e; --muted: #5d6b7c; --line: #d7dee7;
+    --accent: #0b6cff; --ok: #0a7d3c; --err: #b3261e;
+    --alert-bg: #fdecea; --alert-line: #f5c2bd; --alert-ink: #7a1c16;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0d141d; --card: #17212d; --field: #101924; --button: #202d3c;
+      --ink: #e6edf5; --muted: #94a5b8; --line: #2c3b4d;
+      --accent: #2f81ff; --ok: #4cc27a; --err: #ff8a80;
+      --alert-bg: #3a1d1b; --alert-line: #6b302b; --alert-ink: #ffc9c4;
+    }
+  }
+
+  /* Base */
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: var(--bg); color: var(--ink); padding-bottom: 2rem;
+    font: 16px/1.4 -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  }
+  main { max-width: 720px; margin: 0 auto; padding: 0.8rem; }
+  h1 { font-size: 1.15rem; margin: 0; }
+  h2 { font-size: 1rem; margin: 0 0 0.7rem; }
+  .hidden { display: none !important; }
+  .hint { font-size: 0.78rem; color: var(--muted); }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; overflow-wrap: anywhere; }
+  .ok { color: var(--ok); font-weight: 600; }
+  .err { color: var(--err); font-weight: 600; }
+
+  /* En-tête */
+  header {
+    background: #14202e; color: #fff; position: sticky; top: 0; z-index: 5;
+    padding: calc(0.8rem + env(safe-area-inset-top)) 1rem 0.8rem;
+  }
+  header .sub { font-size: 0.78rem; opacity: 0.75; }
+  .bar { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-top: 0.6rem; }
+  .pill { font-size: 0.8rem; padding: 0.25rem 0.6rem; border-radius: 999px; background: #38506b; color: #fff; }
+  .pill.on { background: #0a7d3c; }
+
+  /* Cartes et formulaires */
+  .card {
+    background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+    padding: 0.9rem; margin-bottom: 0.8rem;
+  }
+  .grid { display: grid; gap: 0.6rem; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); align-items: end; }
+  .wide { grid-column: 1 / -1; }
+  label { display: block; font-size: 0.8rem; color: var(--muted); }
+  input, select {
+    width: 100%; font-size: 1rem; padding: 0.65rem; margin-top: 0.2rem;
+    border: 1px solid var(--line); border-radius: 10px; background: var(--field); color: var(--ink);
+  }
+  button {
+    font: inherit; padding: 0.7rem 1rem; min-height: 44px; border-radius: 10px;
+    border: 1px solid var(--line); background: var(--button); color: var(--ink); cursor: pointer;
+  }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.danger { color: var(--err); }
+  button:disabled { opacity: 0.45; cursor: default; }
+  .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-top: 0.7rem; }
+  .switch { display: flex; align-items: center; gap: 0.4rem; font-size: 0.8rem; color: var(--muted); }
+  .switch input { width: auto; margin: 0; }
+  fieldset { border: 1px solid var(--line); border-radius: 12px; margin: 0; padding: 0.6rem; }
+  legend { font-size: 0.78rem; color: var(--muted); padding: 0 0.3rem; }
+
+  /* Balises */
+  .beacon {
+    border-top: 1px solid var(--line); padding: 0.7rem 0; display: grid;
+    grid-template-columns: minmax(0, 1fr) auto; gap: 0.4rem 0.6rem;
+  }
+  .beacon:first-child { border-top: 0; padding-top: 0; }
+  .beacon .name { font-weight: 600; }
+  .beacon .row-actions { display: flex; flex-wrap: wrap; gap: 0.35rem; grid-column: 1 / -1; }
+  .beacon button { padding: 0.45rem 0.7rem; min-height: 38px; font-size: 0.85rem; }
+  .badge {
+    font-size: 0.7rem; font-weight: 600; padding: 0.1rem 0.45rem; border-radius: 999px;
+    border: 1px solid var(--accent); color: var(--accent);
+  }
+
+  /* Journal, alerte, fenêtre d'édition */
+  .log { max-height: 12rem; overflow: auto; font-size: 0.78rem; }
+  .log .line { padding: 0.2rem 0; border-bottom: 1px dashed var(--line); overflow-wrap: anywhere; }
+  #alert {
+    background: var(--alert-bg); border: 1px solid var(--alert-line); color: var(--alert-ink);
+    border-radius: 12px; padding: 0.7rem; margin-bottom: 0.8rem; font-size: 0.85rem;
+  }
+  #modal {
+    position: fixed; inset: 0; background: rgba(10, 20, 32, 0.55); z-index: 10;
+    display: flex; align-items: flex-end; justify-content: center;
+  }
+  #modal .sheet {
+    background: var(--card); width: 100%; max-width: 720px; max-height: 92vh; overflow: auto;
+    border-radius: 16px 16px 0 0; padding: 1rem 1rem calc(1rem + env(safe-area-inset-bottom));
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Balise APRS</h1>
+  <div class="sub">AX.25 1200 bauds &middot; 144.800 MHz &middot; son par la prise casque &middot; V0.3 dev par F4LFU</div>
+  <div class="bar">
+    <span id="pill" class="pill">Arr&ecirc;t&eacute;e</span>
+    <button id="btn-start" class="primary">D&eacute;marrer</button>
+    <button id="btn-stop" disabled>Arr&ecirc;ter</button>
+  </div>
+</header>
+
+<main>
+  <div id="alert" class="hidden" role="alert"></div>
+
+  <section class="card">
+    <h2>Station</h2>
+    <form id="station-form">
+      <div class="grid">
+        <label>Indicatif<input id="st-callsign" maxlength="6" autocapitalize="characters" placeholder="F4ABC"></label>
+        <label>SSID<input id="st-ssid" type="number" min="0" max="15" inputmode="numeric"></label>
+        <label>Chemin (r&eacute;p&eacute;teurs)<input id="st-path" placeholder="WIDE1-1, WIDE2-1"></label>
+        <label>Destination (TOCALL)<input id="st-tocall" maxlength="6" autocapitalize="characters" placeholder="APZBFB"></label>
+      </div>
+      <div class="actions">
+        <button type="submit" class="primary">Enregistrer</button>
+        <span id="station-msg" class="hint"></span>
+      </div>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2>Balises</h2>
+    <p id="gps-status" class="hint hidden"></p>
+    <div id="beacons"></div>
+    <div class="actions">
+      <button id="btn-add" class="primary">Ajouter une balise</button>
+      <button id="btn-send-all">&Eacute;mettre tout</button>
+    </div>
+    <p class="hint" id="beacon-hint"></p>
+  </section>
+
+  <section class="card">
+    <h2>Son</h2>
+    <form id="audio-form">
+      <div class="grid">
+        <label>TXDELAY (ms)<input id="au-txdelay" type="number" min="0" max="1500" step="10" inputmode="numeric"></label>
+        <label>Pr&eacute;ambule (drapeaux)<input id="au-preamble" type="number" min="5" max="60" inputmode="numeric"></label>
+        <label>Niveau du son (%)<input id="au-level" type="number" min="10" max="100" step="5" inputmode="numeric"></label>
+      </div>
+      <div class="actions">
+        <button type="submit">Enregistrer</button>
+        <button type="button" id="btn-test-audio">Tester le son</button>
+      </div>
+    </form>
+    <p class="hint" id="audio-msg">Mettez le volume du t&eacute;l&eacute;phone au maximum. Un paquet dure environ 1 seconde.</p>
+  </section>
+
+  <section class="card">
+    <h2>Journal</h2>
+    <div id="log" class="log"></div>
+  </section>
+
+  <section class="card">
+    <h2>Branchement</h2>
+    <p class="hint">
+      C&acirc;ble de la prise casque vers l'entr&eacute;e micro de la radio, avec un att&eacute;nuateur
+      (le son du t&eacute;l&eacute;phone est trop fort). Mettez la radio sur 144.800 MHz, en FM large.
+      Pour &eacute;mettre, utilisez le VOX de la radio : r&eacute;glez-le juste au-dessus du bruit.
+      L'&eacute;cran doit rester allum&eacute; pendant l'&eacute;mission.
+    </p>
+    <p class="hint">
+      Position GPS : activez la localisation du t&eacute;l&eacute;phone et autorisez le navigateur.
+      Le GPS fonctionne sans internet ; la premi&egrave;re position peut prendre quelques minutes en ext&eacute;rieur.
+    </p>
+    <p class="hint" id="offline-status">Hors connexion : non disponible ici (ouvrez la page une premi&egrave;re fois en https://).
+    </p>
+  </section>
+</main>
+
+<div id="modal" class="hidden">
+  <div class="sheet">
+    <h2 id="modal-title">Balise</h2>
+    <form id="beacon-form" novalidate>
+      <div class="grid">
+        <label>Nom<input id="b-name"></label>
+        <label>Type
+          <select id="b-kind">
+            <option value="position">Position</option>
+            <option value="weather">M&eacute;t&eacute;o (temp&eacute;rature)</option>
+            <option value="status">Statut</option>
+          </select>
+        </label>
+        <label>Intervalle (s)<input id="b-interval" type="number" min="30" max="86400" inputmode="numeric"></label>
+        <label>Variation (%)<input id="b-jitter" type="number" min="0" max="50" inputmode="numeric"></label>
+
+        <label class="wide not-status">Source de la position
+          <select id="b-source">
+            <option value="fixed">Position fixe (saisie)</option>
+            <option value="gps">Position r&eacute;elle (GPS du t&eacute;l&eacute;phone)</option>
+          </select>
+        </label>
+        <div class="wide gps-only">
+          <button type="button" id="btn-gps-test">Tester le GPS</button>
+          <p class="hint" id="gps-test-msg">La position est lue au moment de chaque &eacute;mission.</p>
+        </div>
+
+        <label class="coords">Latitude<input id="b-lat" inputmode="decimal" placeholder="48.8566"></label>
+        <label class="coords">Longitude<input id="b-lon" inputmode="decimal" placeholder="2.3522"></label>
+        <label class="not-status">Table symbole<input id="b-table" maxlength="1" placeholder="/"></label>
+        <label class="not-status">Code symbole<input id="b-code" maxlength="1" placeholder="-"></label>
+        <label class="wide not-status">Commentaire<input id="b-comment" placeholder="Balise APRS"></label>
+        <label class="wide status-only">Texte de statut<input id="b-status"></label>
+
+        <fieldset class="wide wx-only">
+          <legend>Temp&eacute;rature</legend>
+          <div class="grid">
+            <label>Source
+              <select id="s-type">
+                <option value="manual">Valeur fixe</option>
+                <option value="simulated">Simul&eacute;e (essai)</option>
+              </select>
+            </label>
+            <label class="s-manual">Valeur &deg;C<input id="s-value" inputmode="decimal"></label>
+            <label class="s-simulated">Base &deg;C<input id="s-base" inputmode="decimal"></label>
+            <label class="s-simulated">Amplitude &deg;C<input id="s-amplitude" inputmode="decimal"></label>
+            <label class="s-simulated">P&eacute;riode (s)<input id="s-period" type="number" inputmode="numeric"></label>
+            <label>Humidit&eacute; (%)<input id="b-humidity" type="number" min="0" max="100" inputmode="numeric"></label>
+            <label>Pression (hPa)<input id="b-pressure" inputmode="decimal"></label>
+            <label class="switch wide"><input id="b-showcelsius" type="checkbox"> Afficher &deg;C en commentaire</label>
+          </div>
+        </fieldset>
+      </div>
+      <div class="actions">
+        <button type="submit" class="primary">Enregistrer</button>
+        <button type="button" id="btn-beacon-cancel">Annuler</button>
+        <span id="beacon-msg" class="err"></span>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Cœur : AX.25, APRS et AFSK. Aucun accès au DOM, pour pouvoir le tester avec node. -->
+<script id="core">
+(function (root) {
+  "use strict";
+
+  const BAUD = 1200;
+  const FLAG = 0x7e;
+
+  /* ------------------------------------------------------------- AX.25 */
+  function fcs(bytes) {
+    let crc = 0xffff;
+    for (const byte of bytes) {
+      crc ^= byte;
+      for (let b = 0; b < 8; b++) crc = (crc & 1) ? ((crc >> 1) ^ 0x8408) : (crc >> 1);
+    }
+    return crc ^ 0xffff;
+  }
+
+  function parseCall(text) {
+    const raw = String(text ?? "").trim().toUpperCase();
+    const [call, suffix] = raw.split("-");
+    const ssid = suffix === undefined ? 0 : Number(suffix);
+    if (!/^[A-Z0-9]{1,6}$/.test(call)) throw new Error("indicatif invalide : " + (raw || "(vide)"));
+    if (!Number.isInteger(ssid) || ssid < 0 || ssid > 15) throw new Error("SSID invalide : " + raw);
+    return { call, ssid };
+  }
+
+  function encodeAddress(addr, last, cBit) {
+    const out = Array.from(addr.call.padEnd(6, " "), (c) => c.charCodeAt(0) << 1);
+    out.push(0x60 | ((addr.ssid & 0x0f) << 1) | (cBit ? 0x80 : 0) | (last ? 0x01 : 0));
+    return out;
+  }
+
+  // AX.25 en ASCII : les accents sont retirés (é devient e), le reste devient "?".
+  function asciiBytes(text) {
+    const plain = text.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    return Array.from(plain, (c) => (c.charCodeAt(0) < 128 ? c.charCodeAt(0) : 63));
+  }
+
+  function buildFrame(station, info) {
+    const callsign = String(station.callsign || "").trim().toUpperCase();
+    if (!callsign || callsign === "N0CALL") {
+      throw new Error("indicatif non défini (N0CALL) : émission bloquée");
+    }
+    const dest = parseCall(station.toCall || "APRS");
+    const src = parseCall(callsign + "-" + Number(station.ssid || 0));
+    const path = (station.path || []).map((s) => String(s).trim()).filter(Boolean).map(parseCall);
+    if (path.length > 8) throw new Error("8 répéteurs au maximum");
+
+    const addresses = [dest, src, ...path];
+    const bytes = addresses.flatMap((addr, i) =>
+      encodeAddress(addr, i === addresses.length - 1, i === 0));
+
+    const infoBytes = asciiBytes(info);
+    if (infoBytes.length > 256) throw new Error("champ info trop long : " + infoBytes.length);
+    bytes.push(0x03, 0xf0, ...infoBytes);
+
+    const crc = fcs(bytes);
+    bytes.push(crc & 0xff, (crc >> 8) & 0xff);
+    return Uint8Array.from(bytes);
+  }
+
+  function parseFrame(bytes) {
+    let pos = 0;
+    const addresses = [];
+    while (pos + 7 <= bytes.length) {
+      const chunk = Array.from(bytes.slice(pos, pos + 7));
+      const call = String.fromCharCode(...chunk.slice(0, 6).map((b) => b >> 1)).replace(/ +$/, "");
+      addresses.push({ call, ssid: (chunk[6] >> 1) & 0x0f });
+      pos += 7;
+      if (chunk[6] & 0x01) break;
+    }
+    const sent = bytes[bytes.length - 2] | (bytes[bytes.length - 1] << 8);
+    return {
+      dest: addresses[0], src: addresses[1], path: addresses.slice(2),
+      control: bytes[pos], pid: bytes[pos + 1],
+      info: String.fromCharCode(...bytes.slice(pos + 2, bytes.length - 2)),
+      fcsOk: fcs(bytes.slice(0, bytes.length - 2)) === sent,
+    };
+  }
+
+  /* -------------------------------------------------------------- APRS */
+  const pad = (value, size) => String(Math.abs(value)).padStart(size, "0");
+  const isSet = (value) => value !== undefined && value !== null && value !== "";
+
+  function degMin(value, width, pos, neg) {
+    const hemi = value >= 0 ? pos : neg;
+    const abs = Math.abs(value);
+    let deg = Math.floor(abs);
+    let min = Math.round((abs - deg) * 6000) / 100;
+    if (min >= 60) { deg += 1; min = 0; }
+    return pad(deg, width) + min.toFixed(2).padStart(5, "0") + hemi;
+  }
+
+  const latText = (lat) => degMin(lat, 2, "N", "S");
+  const lonText = (lon) => degMin(lon, 3, "E", "W");
+
+  function utcStamp(date = new Date()) {
+    return pad(date.getUTCDate(), 2) + pad(date.getUTCHours(), 2) + pad(date.getUTCMinutes(), 2) + "z";
+  }
+
+  function tempField(celsius) {
+    const f = Math.round(celsius * 9 / 5 + 32);
+    return f < 0 ? "t-" + pad(Math.min(-f, 99), 2) : "t" + pad(Math.min(f, 999), 3);
+  }
+
+  function sensorTemperature(beacon, nowMs) {
+    const sensor = beacon.sensor || { type: "manual", value_c: 20 };
+    if (sensor.type !== "simulated") return Number(sensor.value_c ?? 20);
+    const base = Number(sensor.base_c ?? 20);
+    const amplitude = Number(sensor.amplitude_c ?? 5);
+    const period = Math.max(60, Number(sensor.period_s ?? 3600));
+    return base + amplitude * Math.sin((2 * Math.PI * ((nowMs || Date.now()) / 1000)) / period);
+  }
+
+  function buildInfo(beacon, temperatureC) {
+    const kind = beacon.kind || "position";
+
+    if (kind === "status") {
+      const text = String(beacon.status_text || "").trim();
+      if (!text) throw new Error("texte de statut vide");
+      return ">" + text;
+    }
+
+    if (!isSet(beacon.lat) || !isSet(beacon.lon)) throw new Error("position absente");
+    const lat = Number(beacon.lat);
+    const lon = Number(beacon.lon);
+    if (!(lat >= -90 && lat <= 90) || !(lon >= -180 && lon <= 180)) {
+      throw new Error("position hors limites");
+    }
+    const table = beacon.symbol_table || "/";
+    const code = beacon.symbol_code || (kind === "weather" ? "_" : "-");
+    const comment = String(beacon.comment || "");
+    const head = "@" + utcStamp() + latText(lat) + table + lonText(lon) + code;
+    if (kind !== "weather") return head + comment;
+
+    if (temperatureC === null || temperatureC === undefined) throw new Error("température absente");
+    let text = head + ".../...g..." + tempField(temperatureC);
+    if (isSet(beacon.humidity)) text += "h" + pad(Math.round(Number(beacon.humidity)) % 100, 2);
+    if (isSet(beacon.pressure_hpa)) {
+      text += "b" + pad(Math.min(Math.round(Number(beacon.pressure_hpa) * 10), 99999), 5);
+    }
+    if (beacon.show_celsius !== false) text += " " + temperatureC.toFixed(1) + "C";
+    if (comment) text += " " + comment;
+    return text;
+  }
+
+  /* -------------------------------------------------------------- AFSK */
+  function bytesToBits(bytes) {
+    const bits = [];
+    for (const byte of bytes) {
+      for (let b = 0; b < 8; b++) bits.push((byte >> b) & 1);
+    }
+    return bits;
+  }
+
+  // Bit stuffing : un 0 est inséré après cinq 1 consécutifs.
+  function stuffedBits(bytes) {
+    const out = [];
+    let ones = 0;
+    for (const bit of bytesToBits(bytes)) {
+      out.push(bit);
+      ones = bit ? ones + 1 : 0;
+      if (ones === 5) { out.push(0); ones = 0; }
+    }
+    return out;
+  }
+
+  function afskSamples(frame, options = {}) {
+    const {
+      sampleRate = 48000, markHz = 1200, spaceHz = 2200,
+      txDelayMs = 300, preambleFlags = 25, amplitude = 0.9, tailMs = 20,
+    } = options;
+    const flags = (count) => bytesToBits(new Array(Number(count)).fill(FLAG));
+    const bits = [...flags(preambleFlags), ...stuffedBits(frame), ...flags(3)];
+    // Sans TXDELAY, une courte salve garde tout de même la radio en émission.
+    if (txDelayMs <= 0) bits.unshift(0, 1);
+
+    const samplesPerBit = sampleRate / BAUD;
+    const delaySamples = Math.round((txDelayMs / 1000) * sampleRate);
+    const total = delaySamples + Math.ceil(bits.length * samplesPerBit)
+      + Math.round((tailMs / 1000) * sampleRate);
+    const out = new Float32Array(total);
+
+    let phase = 0;
+    let pos = 0;
+    let tone = markHz;
+    const emit = () => {
+      phase += (2 * Math.PI * tone) / sampleRate;
+      if (phase > 2 * Math.PI) phase -= 2 * Math.PI;
+      out[pos++] = Math.sin(phase);
+    };
+
+    while (pos < delaySamples) emit();
+
+    // Horloge bit avec accumulateur fractionnaire : débit exact à toute fréquence.
+    let acc = 0;
+    for (const bit of bits) {
+      if (bit === 0) tone = tone === markHz ? spaceHz : markHz;  // NRZI
+      acc += samplesPerBit;
+      const count = Math.floor(acc);
+      acc -= count;
+      for (let n = 0; n < count && pos < total; n++) emit();
+    }
+    while (pos < total) emit();
+
+    // Fondus courts pour éviter les clics au début et à la fin.
+    const fade = Math.min(Math.round(sampleRate * 0.005), Math.floor(total / 2));
+    for (let i = 0; i < total; i++) {
+      const edge = Math.min(i, total - 1 - i);
+      out[i] *= amplitude * (edge < fade ? edge / fade : 1);
+    }
+    return out;
+  }
+
+  root.APRSCore = {
+    fcs, parseCall, buildFrame, parseFrame, buildInfo, sensorTemperature,
+    afskSamples, stuffedBits, utcStamp, tempField, latText, lonText,
+  };
+})(typeof window !== "undefined" ? window : globalThis);
+</script>
+
+<!-- Interface -->
+<script id="ui">
+(function () {
+  "use strict";
+
+  const Core = window.APRSCore;
+  const $ = (id) => document.getElementById(id);
+  const STORE = "aprsbeacon.android.v1";
+  const KIND_LABEL = { position: "Position", weather: "Météo", status: "Statut" };
+
+  const GPS_FRESH_MS = 15000;       // âge maximal d'une position réutilisée
+  const GPS_TIMEOUT_MS = 60000;     // attente maximale d'une position
+  const GPS_MAX_ACCURACY_M = 500;   // au-delà, la position n'est pas émise
+  const GPS_RETRY_MS = 30000;       // nouvel essai après un échec
+
+  const DEFAULT = {
+    station: { callsign: "", ssid: 13, toCall: "APZBFB", path: ["WIDE1-1", "WIDE2-1"] },
+    audio: { txDelayMs: 300, preambleFlags: 25, level: 90 },
+    beacons: [
+      { name: "Position", enabled: true, kind: "position", interval: 600, jitter: 10,
+        position_source: "fixed", lat: 48.8566, lon: 2.3522,
+        symbol_table: "/", symbol_code: "-", comment: "Balise APRS" },
+      { name: "Temperature", enabled: true, kind: "weather", interval: 600, jitter: 10,
+        lat: 48.8566, lon: 2.3522, symbol_table: "/", symbol_code: "_",
+        comment: "Station meteo", show_celsius: true,
+        sensor: { type: "manual", value_c: 20 } },
+    ],
+  };
+
+  let cfg = load();
+  let logs = [];
+  let running = false;
+  let session = 0;          // change à chaque démarrage et arrêt
+  let timer = null;
+  let due = {};
+  let editIndex = null;
+  let audioCtx = null;
+  let wakeLock = null;
+  let lastFix = null;       // { lat, lon, accuracy, time }
+  let gpsError = "";
+  let gpsWatchId = null;
+
+  /* ------------------------------------------------------------ stockage */
+  function load() {
+    const base = JSON.parse(JSON.stringify(DEFAULT));
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORE));
+      if (!saved) return base;
+      return {
+        station: { ...base.station, ...saved.station },
+        audio: { ...base.audio, ...saved.audio },
+        beacons: Array.isArray(saved.beacons) ? saved.beacons : base.beacons,
+      };
+    } catch (error) {
+      return base;
+    }
+  }
+
+  function save() {
+    try {
+      localStorage.setItem(STORE, JSON.stringify(cfg));
+      return true;
+    } catch (error) {
+      return false;
+    }
+  }
+
+  const SAVE_FAILED = "Non enregistré (stockage bloqué par le navigateur)";
+
+  /* ------------------------------------------------------------ messages */
+  function escapeHtml(text) {
+    return String(text ?? "").replace(/[&<>"']/g, (c) => (
+      { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  }
+
+  function log(name, text, ok) {
+    const time = new Date().toLocaleTimeString("fr-FR");
+    logs = [{ time, name, text, ok }, ...logs].slice(0, 40);
+    renderLog();
+  }
+
+  function renderLog() {
+    $("log").innerHTML = logs.length
+      ? logs.map((e) => `<div class="line"><span class="hint">${e.time}</span>
+          <span class="${e.ok ? "ok" : "err"}">${e.ok ? "TX" : "KO"}</span>
+          <strong>${escapeHtml(e.name)}</strong> ${escapeHtml(e.text)}</div>`).join("")
+      : '<div class="hint">Aucune émission.</div>';
+  }
+
+  function fail(name, message) {
+    log(name, message, false);
+    $("beacon-hint").textContent = "Erreur : " + message;
+  }
+
+  function alertBox(text) {
+    $("alert").textContent = text;
+    $("alert").classList.toggle("hidden", !text);
+  }
+
+  /* ----------------------------------------------------------------- GPS */
+  const usesGps = (beacon) => beacon.kind !== "status" && beacon.position_source === "gps";
+
+  function gpsUnavailableReason() {
+    if (!window.isSecureContext) return "GPS bloqué : ouvrez la page en https:// (ou localhost)";
+    if (!navigator.geolocation) return "ce navigateur ne donne pas accès au GPS";
+    return "";
+  }
+
+  function gpsErrorText(error) {
+    if (error.code === 1) return "accès à la position refusé (vérifiez les autorisations)";
+    if (error.code === 2) return "position indisponible (localisation activée ?)";
+    if (error.code === 3) return "pas de position GPS dans le délai";
+    return error.message || "erreur GPS";
+  }
+
+  function storeFix(position) {
+    const { latitude, longitude, accuracy } = position.coords;
+    lastFix = { lat: latitude, lon: longitude, accuracy, time: Date.now() };
+    gpsError = "";
+    renderGpsStatus();
+    return lastFix;
+  }
+
+  // Donne une position récente et assez précise, ou échoue. Jamais de position de remplacement.
+  function getFix() {
+    return new Promise((resolve, reject) => {
+      const check = (fix) => {
+        if (fix.accuracy > GPS_MAX_ACCURACY_M) {
+          reject(new Error("position GPS trop imprécise (± " + Math.round(fix.accuracy) + " m)"));
+        } else {
+          resolve(fix);
+        }
+      };
+      const reason = gpsUnavailableReason();
+      if (reason) { reject(new Error(reason)); return; }
+      if (lastFix && Date.now() - lastFix.time <= GPS_FRESH_MS
+          && lastFix.accuracy <= GPS_MAX_ACCURACY_M) {
+        resolve(lastFix);
+        return;
+      }
+      navigator.geolocation.getCurrentPosition(
+        (position) => check(storeFix(position)),
+        (error) => {
+          gpsError = gpsErrorText(error);
+          renderGpsStatus();
+          reject(new Error(gpsError));
+        },
+        { enableHighAccuracy: true, maximumAge: 5000, timeout: GPS_TIMEOUT_MS });
+    });
+  }
+
+  // Pendant la marche, le GPS reste actif si une balise activée en a besoin.
+  function updateGpsWatch() {
+    const needed = running && cfg.beacons.some((b) => b.enabled && usesGps(b));
+    if (needed && gpsWatchId === null && !gpsUnavailableReason()) {
+      gpsWatchId = navigator.geolocation.watchPosition(
+        storeFix,
+        (error) => { gpsError = gpsErrorText(error); renderGpsStatus(); },
+        { enableHighAccuracy: true, maximumAge: 5000 });
+    } else if (!needed && gpsWatchId !== null) {
+      navigator.geolocation.clearWatch(gpsWatchId);
+      gpsWatchId = null;
+    }
+    renderGpsStatus();
+  }
+
+  function fixText(fix) {
+    return fix.lat.toFixed(5) + ", " + fix.lon.toFixed(5) + " (± " + Math.round(fix.accuracy) + " m)";
+  }
+
+  function renderGpsStatus() {
+    const box = $("gps-status");
+    const needed = cfg.beacons.some(usesGps);
+    box.classList.toggle("hidden", !needed);
+    if (!needed) return;
+    const problem = gpsUnavailableReason() || gpsError;
+    if (problem) {
+      box.innerHTML = '<span class="err">GPS : ' + escapeHtml(problem) + "</span>";
+    } else if (lastFix) {
+      const age = Math.round((Date.now() - lastFix.time) / 1000);
+      box.textContent = "GPS : " + fixText(lastFix) + " · reçue il y a " + age + " s";
+    } else {
+      box.textContent = gpsWatchId !== null ? "GPS : recherche de la position…"
+        : "GPS : la position sera lue au démarrage ou à l'émission.";
+    }
+  }
+
+  /* ------------------------------------------------------------- station */
+  function fillForms() {
+    $("st-callsign").value = cfg.station.callsign || "";
+    $("st-ssid").value = cfg.station.ssid ?? 0;
+    $("st-path").value = (cfg.station.path || []).join(", ");
+    $("st-tocall").value = cfg.station.toCall || "APZBFB";
+    $("au-txdelay").value = cfg.audio.txDelayMs;
+    $("au-preamble").value = cfg.audio.preambleFlags;
+    $("au-level").value = cfg.audio.level;
+  }
+
+  function saveStation() {
+    const station = {
+      ...cfg.station,
+      callsign: $("st-callsign").value.trim().toUpperCase(),
+      ssid: Number($("st-ssid").value || 0),
+      path: $("st-path").value.split(",").map((s) => s.trim().toUpperCase()).filter(Boolean),
+      toCall: ($("st-tocall").value.trim() || "APZBFB").toUpperCase(),
+    };
+    try {
+      // Vérifie le format avant d'enregistrer.
+      if (station.callsign) Core.buildFrame(station, ">");
+    } catch (error) {
+      $("station-msg").textContent = error.message;
+      return;
+    }
+    cfg.station = station;
+    $("station-msg").textContent = save() ? "Enregistré" : SAVE_FAILED;
+    alertBox("");
+  }
+
+  function saveAudio() {
+    const clamp = (id, min, max, fallback) =>
+      Math.max(min, Math.min(max, Number($(id).value || fallback)));
+    cfg.audio = {
+      txDelayMs: clamp("au-txdelay", 0, 1500, 0),
+      preambleFlags: Math.round(clamp("au-preamble", 5, 60, 25)),
+      level: clamp("au-level", 10, 100, 90),
+    };
+    $("audio-msg").textContent = save() ? "Réglages enregistrés." : SAVE_FAILED;
+    fillForms();
+  }
+
+  /* ------------------------------------------------------------- balises */
+  function makeInfo(beacon) {
+    const temperature = beacon.kind === "weather" ? Core.sensorTemperature(beacon) : null;
+    return Core.buildInfo(beacon, temperature);
+  }
+
+  function preview(beacon) {
+    if (usesGps(beacon)) {
+      return '<span class="hint">Position lue sur le GPS à chaque émission.</span>';
+    }
+    try {
+      return '<span class="mono">' + escapeHtml(makeInfo(beacon)) + "</span>";
+    } catch (error) {
+      return '<span class="err">' + escapeHtml(error.message) + "</span>";
+    }
+  }
+
+  function renderBeacons() {
+    $("beacons").innerHTML = cfg.beacons.length
+      ? cfg.beacons.map((beacon, i) => `
+        <div class="beacon">
+          <div>
+            <div class="name">${escapeHtml(beacon.name)} &middot;
+              ${escapeHtml(KIND_LABEL[beacon.kind] || beacon.kind)} &middot; ${Number(beacon.interval)} s
+              ${usesGps(beacon) ? '<span class="badge">GPS</span>' : ""}</div>
+            <div class="hint">${preview(beacon)}</div>
+          </div>
+          <label class="switch"><input type="checkbox" data-toggle="${i}" ${beacon.enabled ? "checked" : ""}> On</label>
+          <div class="row-actions">
+            <button data-action="send" data-index="${i}">Émettre</button>
+            <button data-action="edit" data-index="${i}">Modifier</button>
+            <button data-action="delete" data-index="${i}" class="danger">Suppr.</button>
+          </div>
+        </div>`).join("")
+      : '<p class="hint">Aucune balise. Ajoutez-en une.</p>';
+    renderGpsStatus();
+  }
+
+  /* --------------------------------------------------------------- audio */
+  function context() {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    return audioCtx;
+  }
+
+  function playSamples(samples) {
+    const ctx = context();
+    const buffer = ctx.createBuffer(1, samples.length, ctx.sampleRate);
+    buffer.copyToChannel(samples, 0);
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.connect(ctx.destination);
+    source.start(ctx.currentTime + 0.12);
+    return samples.length / ctx.sampleRate;
+  }
+
+  /* ------------------------------------------------------------ émission */
+  // Les émissions passent par une file : deux sons simultanés se mélangeraient.
+  const queue = [];
+  let pumping = false;
+
+  function pump() {
+    if (pumping) return;
+    const item = queue.shift();
+    if (!item) return;
+    pumping = true;
+    let wait = 0;
+    try {
+      const samples = Core.afskSamples(item.frame, {
+        sampleRate: context().sampleRate,
+        txDelayMs: cfg.audio.txDelayMs,
+        preambleFlags: cfg.audio.preambleFlags,
+        amplitude: cfg.audio.level / 100,
+      });
+      wait = Math.round(playSamples(samples) * 1000) + 400;
+      log(item.name, item.info + " · " + item.frame.length + " octets", true);
+      $("beacon-hint").textContent = "";
+    } catch (error) {
+      fail(item.name, error.message);
+    }
+    setTimeout(() => { pumping = false; pump(); }, wait);
+  }
+
+  function enqueue(beacon) {
+    const info = makeInfo(beacon);
+    queue.push({ name: beacon.name, info, frame: Core.buildFrame(cfg.station, info) });
+    pump();
+  }
+
+  // scheduled : émission automatique, annulée si l'on arrête pendant l'attente du GPS.
+  async function transmit(beacon, scheduled = false) {
+    const startedIn = session;
+    try {
+      context();  // à créer pendant l'appui sur le bouton, avant toute attente
+      let data = beacon;
+      if (usesGps(beacon)) {
+        // Bloque tout de suite si l'indicatif manque, sans attendre le GPS.
+        Core.buildFrame(cfg.station, ">");
+        $("beacon-hint").textContent = "Lecture de la position GPS…";
+        const fix = await getFix();
+        if (!cfg.beacons.includes(beacon)) return;
+        if (scheduled && (startedIn !== session || !beacon.enabled)) return;
+        data = { ...beacon, lat: fix.lat, lon: fix.lon };
+      }
+      enqueue(data);
+    } catch (error) {
+      fail(beacon.name, error.message);
+      if (scheduled && usesGps(beacon) && startedIn === session) {
+        due[beacon.name] = Date.now() + GPS_RETRY_MS;
+      }
+    }
+  }
+
+  /* ------------------------------------------------------- planification */
+  function nextDelay(beacon) {
+    const interval = Math.max(30, Number(beacon.interval || 600));
+    const jitter = Math.max(0, Math.min(50, Number(beacon.jitter || 0))) / 100;
+    return interval * 1000 * (1 + (Math.random() * 2 - 1) * jitter);
+  }
+
+  function tick() {
+    if (!running) return;
+    const now = Date.now();
+    for (const beacon of cfg.beacons) {
+      if (beacon.enabled && now >= (due[beacon.name] || 0)) {
+        due[beacon.name] = now + nextDelay(beacon);
+        transmit(beacon, true);
+      }
+    }
+  }
+
+  async function keepScreenOn() {
+    try {
+      if (navigator.wakeLock) wakeLock = await navigator.wakeLock.request("screen");
+      if (!running) releaseScreen();
+    } catch (error) { /* sans gravité */ }
+  }
+
+  function releaseScreen() {
+    if (wakeLock) wakeLock.release().catch(() => {});
+    wakeLock = null;
+  }
+
+  function setRunning(value) {
+    running = value;
+    session += 1;
+    $("pill").textContent = value ? "En marche" : "Arrêtée";
+    $("pill").classList.toggle("on", value);
+    $("btn-start").disabled = value;
+    $("btn-stop").disabled = !value;
+    updateGpsWatch();
+  }
+
+  function start() {
+    const callsign = String(cfg.station.callsign || "").trim();
+    if (!callsign || callsign === "N0CALL") {
+      alertBox("Renseignez et enregistrez votre indicatif avant de démarrer. L'émission est bloquée sans indicatif.");
+      return;
+    }
+    alertBox("");
+    context();
+    due = {};
+    cfg.beacons.filter((b) => b.enabled).forEach((beacon, i) => {
+      due[beacon.name] = Date.now() + i * 3000;
+    });
+    setRunning(true);
+    timer = setInterval(tick, 500);
+    keepScreenOn();
+  }
+
+  function stop() {
+    clearInterval(timer);
+    due = {};
+    queue.length = 0;
+    setRunning(false);
+    releaseScreen();
+  }
+
+  /* -------------------------------------------------- fenêtre d'édition */
+  function show(selector, visible) {
+    document.querySelectorAll(selector).forEach((el) => el.classList.toggle("hidden", !visible));
+  }
+
+  function toggleFields() {
+    const kind = $("b-kind").value;
+    const gps = kind !== "status" && $("b-source").value === "gps";
+    const sensor = $("s-type").value;
+    show(".gps-only", gps);
+    show(".not-status", kind !== "status");
+    show(".coords", kind !== "status" && !gps);
+    show(".status-only", kind === "status");
+    show(".wx-only", kind === "weather");
+    show(".s-manual", sensor === "manual");
+    show(".s-simulated", sensor === "simulated");
+  }
+
+  // Change le symbole par défaut quand on change de type.
+  function onKindChange() {
+    const weather = $("b-kind").value === "weather";
+    if (weather && $("b-code").value === "-") $("b-code").value = "_";
+    if (!weather && $("b-code").value === "_") $("b-code").value = "-";
+    toggleFields();
+  }
+
+  function openModal(index = null) {
+    editIndex = index;
+    const beacon = index === null
+      ? { ...DEFAULT.beacons[0], name: "" }
+      : cfg.beacons[index];
+    const sensor = beacon.sensor || {};
+    const values = {
+      "b-name": beacon.name,
+      "b-kind": beacon.kind || "position",
+      "b-source": beacon.position_source || "fixed",
+      "b-interval": beacon.interval ?? 600,
+      "b-jitter": beacon.jitter ?? 10,
+      "b-lat": beacon.lat ?? "",
+      "b-lon": beacon.lon ?? "",
+      "b-table": beacon.symbol_table || "/",
+      "b-code": beacon.symbol_code || (beacon.kind === "weather" ? "_" : "-"),
+      "b-comment": beacon.comment || "",
+      "b-status": beacon.status_text || "",
+      "b-humidity": beacon.humidity ?? "",
+      "b-pressure": beacon.pressure_hpa ?? "",
+      "s-type": sensor.type || "manual",
+      "s-value": sensor.value_c ?? 20,
+      "s-base": sensor.base_c ?? 20,
+      "s-amplitude": sensor.amplitude_c ?? 5,
+      "s-period": sensor.period_s ?? 3600,
+    };
+    for (const [id, value] of Object.entries(values)) $(id).value = value ?? "";
+    $("b-showcelsius").checked = beacon.show_celsius !== false;
+    $("modal-title").textContent = index === null ? "Nouvelle balise" : "Modifier " + beacon.name;
+    $("beacon-msg").textContent = "";
+    $("gps-test-msg").textContent = "La position est lue au moment de chaque émission.";
+    toggleFields();
+    $("modal").classList.remove("hidden");
+  }
+
+  function closeModal() {
+    $("modal").classList.add("hidden");
+    editIndex = null;
+  }
+
+  function num(id) {
+    const text = $(id).value.trim().replace(",", ".");
+    const value = Number(text);
+    return text !== "" && Number.isFinite(value) ? value : undefined;
+  }
+
+  function readSensor() {
+    return $("s-type").value === "simulated"
+      ? { type: "simulated", base_c: num("s-base") ?? 20,
+          amplitude_c: num("s-amplitude") ?? 5, period_s: num("s-period") ?? 3600 }
+      : { type: "manual", value_c: num("s-value") ?? 20 };
+  }
+
+  function collectBeacon() {
+    const kind = $("b-kind").value;
+    const beacon = {
+      name: $("b-name").value.trim(),
+      kind,
+      enabled: editIndex === null ? true : cfg.beacons[editIndex].enabled !== false,
+      interval: Math.max(30, Math.min(86400, num("b-interval") ?? 600)),
+      jitter: Math.max(0, Math.min(50, num("b-jitter") ?? 0)),
+      comment: $("b-comment").value.trim(),
+    };
+    if (kind === "status") {
+      beacon.status_text = $("b-status").value.trim();
+      return beacon;
+    }
+    // Les coordonnées saisies sont conservées même en mode GPS, pour pouvoir revenir en fixe.
+    beacon.lat = num("b-lat");
+    beacon.lon = num("b-lon");
+    beacon.symbol_table = $("b-table").value || "/";
+    beacon.symbol_code = $("b-code").value || (kind === "weather" ? "_" : "-");
+    beacon.position_source = $("b-source").value;
+    if (kind === "weather") {
+      beacon.sensor = readSensor();
+      beacon.show_celsius = $("b-showcelsius").checked;
+      beacon.humidity = num("b-humidity");
+      beacon.pressure_hpa = num("b-pressure");
+    }
+    return beacon;
+  }
+
+  function saveBeacon() {
+    const beacon = collectBeacon();
+    const error = (text) => { $("beacon-msg").textContent = text; };
+    if (!beacon.name) return error("Nom manquant.");
+    if (cfg.beacons.some((b, i) => b.name === beacon.name && i !== editIndex)) {
+      return error("Ce nom existe déjà.");
+    }
+    try {
+      makeInfo(usesGps(beacon) ? { ...beacon, lat: 0, lon: 0 } : beacon);
+    } catch (problem) {
+      return error(problem.message);
+    }
+    if (editIndex === null) cfg.beacons.push(beacon);
+    else cfg.beacons[editIndex] = beacon;
+    if (running) due[beacon.name] = Date.now() + 1000;
+    if (!save()) alertBox(SAVE_FAILED);
+    closeModal();
+    updateGpsWatch();
+    renderBeacons();
+  }
+
+  async function testGps() {
+    $("gps-test-msg").textContent = "Recherche de la position…";
+    try {
+      const fix = await getFix();
+      $("gps-test-msg").textContent = "Position reçue : " + fixText(fix);
+    } catch (error) {
+      $("gps-test-msg").textContent = "Erreur : " + error.message;
+    }
+  }
+
+  /* ---------------------------------------------------------- événements */
+  const onSubmit = (id, action) => {
+    $(id).onsubmit = (event) => { event.preventDefault(); action(); };
+  };
+  onSubmit("station-form", saveStation);
+  onSubmit("audio-form", saveAudio);
+  onSubmit("beacon-form", saveBeacon);
+
+  $("btn-start").onclick = start;
+  $("btn-stop").onclick = stop;
+  $("btn-add").onclick = () => openModal();
+  $("btn-beacon-cancel").onclick = closeModal;
+  $("btn-gps-test").onclick = testGps;
+  $("b-kind").onchange = onKindChange;
+  $("b-source").onchange = toggleFields;
+  $("s-type").onchange = toggleFields;
+  $("modal").onclick = (event) => { if (event.target === $("modal")) closeModal(); };
+
+  $("btn-send-all").onclick = () => {
+    cfg.beacons.forEach((beacon, i) => setTimeout(() => transmit(beacon), i * 2500));
+  };
+
+  $("btn-test-audio").onclick = () => {
+    try {
+      const ctx = context();
+      enqueue({ name: "Test", kind: "status", status_text: "TEST" });
+      $("audio-msg").textContent = "Son envoyé (" + Math.round(ctx.sampleRate)
+        + " Hz). Vous devez entendre un bref brrrt.";
+    } catch (error) {
+      $("audio-msg").textContent = error.message;
+    }
+  };
+
+  $("beacons").onclick = (event) => {
+    const button = event.target.closest("button[data-action]");
+    if (!button) return;
+    const index = Number(button.dataset.index);
+    const beacon = cfg.beacons[index];
+    if (button.dataset.action === "send") transmit(beacon);
+    else if (button.dataset.action === "edit") openModal(index);
+    else if (confirm('Supprimer "' + beacon.name + '" ?')) {
+      cfg.beacons.splice(index, 1);
+      save();
+      updateGpsWatch();
+      renderBeacons();
+    }
+  };
+
+  $("beacons").onchange = (event) => {
+    const box = event.target.closest("input[data-toggle]");
+    if (!box) return;
+    const beacon = cfg.beacons[Number(box.dataset.toggle)];
+    beacon.enabled = box.checked;
+    due[beacon.name] = Date.now() + 2000;
+    save();
+    updateGpsWatch();
+  };
+
+  // Le verrou d'écran est perdu quand la page est masquée : on le redemande au retour.
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible" && running) {
+      keepScreenOn();
+      tick();
+    }
+  });
+
+  // Copie la page dans le téléphone pour qu'elle s'ouvre ensuite sans internet.
+  if ("serviceWorker" in navigator && window.isSecureContext) {
+    navigator.serviceWorker.register("sw.js")
+      .then(() => navigator.serviceWorker.ready)
+      .then(() => { $("offline-status").textContent = "Hors connexion : prêt, la page s'ouvre sans internet."; })
+      .catch(() => {});
+  }
+
+  setInterval(renderGpsStatus, 5000);
+  fillForms();
+  renderBeacons();
+  renderLog();
+})();
+</script>
+</body>
+</html>
