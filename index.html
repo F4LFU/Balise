@@ -109,7 +109,7 @@
 
 <header>
   <h1>Balise APRS</h1>
-  <div class="sub">AX.25 1200 bauds &middot; 144.800 MHz &middot; son par la prise casque &middot; V0.3 dev par F4LFU</div>
+  <div class="sub">AX.25 1200 bauds &middot; 144.800 MHz &middot; son par la prise casque &middot; V0.4 dev par F4LFU</div>
   <div class="bar">
     <span id="pill" class="pill">Arr&ecirc;t&eacute;e</span>
     <button id="btn-start" class="primary">D&eacute;marrer</button>
@@ -127,7 +127,7 @@
         <label>Indicatif<input id="st-callsign" maxlength="6" autocapitalize="characters" placeholder="F4ABC"></label>
         <label>SSID<input id="st-ssid" type="number" min="0" max="15" inputmode="numeric"></label>
         <label>Chemin (r&eacute;p&eacute;teurs)<input id="st-path" placeholder="WIDE1-1, WIDE2-1"></label>
-        <label>Destination (TOCALL)<input id="st-tocall" maxlength="6" autocapitalize="characters" placeholder="APZBFB"></label>
+        <label>TOCALL (facultatif)<input id="st-tocall" maxlength="6" autocapitalize="characters" placeholder="vide = APRS"></label>
       </div>
       <div class="actions">
         <button type="submit" class="primary">Enregistrer</button>
@@ -380,8 +380,10 @@
     const table = beacon.symbol_table || "/";
     const code = beacon.symbol_code || (kind === "weather" ? "_" : "-");
     const comment = String(beacon.comment || "");
-    const head = "@" + utcStamp() + latText(lat) + table + lonText(lon) + code;
-    if (kind !== "weather") return head + comment;
+    // "/" : position horodatée, station sans réception de messages.
+    const head = "/" + utcStamp() + latText(lat) + table + lonText(lon) + code;
+    // L'espace n'est permis qu'ici : avant le symbole, les positions sont à colonnes fixes.
+    if (kind !== "weather") return comment ? head + " " + comment : head;
 
     if (temperatureC === null || temperatureC === undefined) throw new Error("température absente");
     let text = head + ".../...g..." + tempField(temperatureC);
@@ -462,7 +464,14 @@
     return out;
   }
 
+  // Affichage seulement : ajoute des espaces pour la lecture, sans changer la trame.
+  function readable(info) {
+    const m = /^(\/\d{6}z)(.{8}.{1}.{9})(.) ?(.*)$/.exec(info);
+    return m ? [m[1], m[2], m[3], m[4]].join(" ").trim() : info;
+  }
+
   root.APRSCore = {
+    readable,
     fcs, parseCall, buildFrame, parseFrame, buildInfo, sensorTemperature,
     afskSamples, stuffedBits, utcStamp, tempField, latText, lonText,
   };
@@ -661,7 +670,7 @@
     $("st-callsign").value = cfg.station.callsign || "";
     $("st-ssid").value = cfg.station.ssid ?? 0;
     $("st-path").value = (cfg.station.path || []).join(", ");
-    $("st-tocall").value = cfg.station.toCall || "APZBFB";
+    $("st-tocall").value = cfg.station.toCall ?? "APZBFB";
     $("au-txdelay").value = cfg.audio.txDelayMs;
     $("au-preamble").value = cfg.audio.preambleFlags;
     $("au-level").value = cfg.audio.level;
@@ -673,7 +682,7 @@
       callsign: $("st-callsign").value.trim().toUpperCase(),
       ssid: Number($("st-ssid").value || 0),
       path: $("st-path").value.split(",").map((s) => s.trim().toUpperCase()).filter(Boolean),
-      toCall: ($("st-tocall").value.trim() || "APZBFB").toUpperCase(),
+      toCall: $("st-tocall").value.trim().toUpperCase(),
     };
     try {
       // Vérifie le format avant d'enregistrer.
@@ -710,7 +719,7 @@
       return '<span class="hint">Position lue sur le GPS à chaque émission.</span>';
     }
     try {
-      return '<span class="mono">' + escapeHtml(makeInfo(beacon)) + "</span>";
+      return '<span class="mono">' + escapeHtml(Core.readable(makeInfo(beacon))) + "</span>";
     } catch (error) {
       return '<span class="err">' + escapeHtml(error.message) + "</span>";
     }
@@ -774,7 +783,7 @@
         amplitude: cfg.audio.level / 100,
       });
       wait = Math.round(playSamples(samples) * 1000) + 400;
-      log(item.name, item.info + " · " + item.frame.length + " octets", true);
+      log(item.name, Core.readable(item.info) + " · " + item.frame.length + " octets", true);
       $("beacon-hint").textContent = "";
     } catch (error) {
       fail(item.name, error.message);
