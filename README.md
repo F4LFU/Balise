@@ -1,5 +1,6 @@
 # Balise APRS mobile
 
+![Ma balise APRS](balise-aprs-illustration.png)
 Une page web qui transforme un téléphone en balise APRS (AX.25, AFSK 1200 bauds) reliée à une radio par la prise casque. Développée par **F4LFU**.
 
 **Application : https://f4lfu.github.io/Balise/**
